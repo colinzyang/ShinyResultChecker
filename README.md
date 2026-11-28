@@ -1,5 +1,9 @@
 # Interview Result Checker
 
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
+[![Shiny](https://img.shields.io/badge/Shiny-for%20Python-0052CC)](https://shiny.posit.co/py/)
+[![pandas](https://img.shields.io/badge/pandas-150458?logo=pandas&logoColor=white)](https://pandas.pydata.org/)
+[![Last commit](https://img.shields.io/github/last-commit/colinzyang/ShinyResultChecker)](https://github.com/colinzyang/ShinyResultChecker/commits/main)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 A tiny [Shiny for Python](https://shiny.posit.co/py/) template for announcing
@@ -24,7 +28,7 @@ the page shows a live countdown and keeps the lookup button disabled.
 
 ## Quick start
 
-Python 3.9+:
+Python 3.11+ (the current unpinned `shiny`/`pandas` releases require 3.10/3.11 respectively; older stacks run on older Pythons):
 
 ```bash
 python -m venv .venv
