@@ -163,15 +163,34 @@ app only at release time, so no Shiny sessions exist before the stampede.
 
 ## Deploying
 
-The app deploys to any Shiny host, e.g. [Posit shinyapps.io](https://www.shinyapps.io/)
-or Posit Connect:
+The app deploys to any Shiny host. For the hosted option use **your own
+[shinyapps.io](https://www.shinyapps.io/) account** — this template is
+community code with no server of its own, so every organiser deploys their
+own copy:
 
-```bash
-rsconnect deploy shiny .    # deploy the whole directory, from the repo root
-```
+1. **Sign up** at <https://www.shinyapps.io> (a free tier is enough to try
+   it; check the [pricing](https://www.shinyapps.io/#pricing) for real
+   announcement-day traffic).
+2. **Get your credentials**: in the portal, open *Account → Tokens* and
+   create a token/secret pair.
+3. **Authenticate and deploy** from the repository root:
 
-The `rsconnect-python/` folder created by the CLI holds local deployment
-records and is git-ignored.
+   ```bash
+   pip install rsconnect-python
+   rsconnect add --name my-shinyapps \
+       --account <your-account-name> \
+       --token <your-token> --secret <your-secret>
+   rsconnect deploy shiny .
+   ```
+
+Your app then lives at `https://<your-account>.shinyapps.io/<app-name>/`,
+under *your* account and quota.
+
+The `rsconnect-python/` folder the CLI creates holds local deployment
+records (account name, app id) and is git-ignored, so your credentials and
+deployment state never end up in the repository. Alternatively, deploy to
+Posit Connect or any server with `uvicorn app:app --workers N` (see
+[Performance & scaling](#performance--scaling)).
 
 ## Known limitations
 
