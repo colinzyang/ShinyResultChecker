@@ -124,6 +124,36 @@ blank, or non-numeric values — means *not selected*.
 To publish a new round of results: replace `data/result.csv`, set `RELEASE_AT`
 to the new announcement time, and redeploy.
 
+## Running a real event (tutorial)
+
+A practical checklist for announcing one round of results with this template.
+
+1. **Prepare the CSV.** Two columns, `StudentID,Result` header; `1` = pass,
+   everything else = not selected. Write the file as CSV directly from your
+   source system — do **not** round-trip it through Excel: Excel rewrites
+   long all-digit IDs in scientific notation (e.g. `510683…` → `5.10683E+17`)
+   and strips leading zeros, silently breaking those students' lookups.
+2. **Set the release instant.** `RELEASE_AT` and `RELEASE_TIMEZONE` in
+   `result_checker/config.py`. The countdown ends at that exact absolute
+   moment in every visitor's local time; leave a small buffer over your
+   announced time (e.g. 12:00:30 for a "noon" announcement).
+3. **Dress-rehearse locally.** Set `RELEASE_AT` a few minutes in the future
+   and `shiny run app.py`: watch the countdown tick, confirm the button
+   unlocks, then try a pass ID, a fail ID, a made-up ID, and an empty input.
+   Set the real time afterwards.
+4. **Swap the placeholders.** Group-chat link, QR image, organisation name,
+   tagline — all in `config.py` / `static/` (see [Customising](#customising)).
+5. **(Optional) load-test.** `scripts/loadtest.py` against a local run, if
+   you want your own numbers (see [Performance & scaling](#performance--scaling)).
+6. **Deploy to your own account** — see [Deploying](#deploying).
+7. **Release day.** Don't edit `data/result.csv` and expect it to take
+   effect — the CSV is read once at startup, so a data fix means a redeploy
+   (~a minute). If you're near the free-tier active-hours cap, watch
+   *Account → Usage* in the dashboard.
+8. **Afterwards.** The app sleeps on its own once traffic stops. For the
+   next round, replace the CSV, bump `RELEASE_AT`, redeploy the *same* app —
+   the 5-application limit is per app, not per round.
+
 ## Performance & scaling
 
 The load profile is a *release stampede*: everyone arrives at the same
@@ -164,12 +194,45 @@ template mitigates that with the idle session reaper above; the nuclear
 option is hosting the countdown page as a static site and pointing it at the
 app only at release time, so no Shiny sessions exist before the stampede.
 
+### Free-plan capacity report (shinyapps.io, theoretical)
+
+Combining the measurements above with the platform's published limits —
+Free plan: **25 active hours/month, 5 applications, one default 1024 MB
+"large" instance, no CPU guarantees** ([pricing](https://www.shinyapps.io/#pricing),
+[instance docs](https://docs.posit.co/shinyapps.io/guide/applications/)):
+
+| Resource      | Free-plan budget          | This app (measured)                | Theoretical verdict                                 |
+| ------------- | ------------------------- | ---------------------------------- | --------------------------------------------------- |
+| Memory        | 1,024 MB per instance     | ~111 MB base + ~0.1 MB per session | ceiling ≈ 7,000 parked sessions; ~1,000–2,000 keeps RTTs sub-second |
+| Concurrency   | one instance (Basic plan+ adds more) | 1,000 clicks answered in 1.4 s | a whole department can check at once               |
+| Active hours  | 25 h per month            | ~1–1.5 h per release event (with the 600 s reaper) | ≈ 15–20 release events per month   |
+
+Reading notes:
+
+- **Active hours** are hours an instance is up, including a 15-minute idle
+  drain *after the last connection closes* (a 15-minute single-user visit
+  costs 0.5 active hours). With the reaper at its 600 s default, one event
+  costs roughly: traffic window + ≤10 min reaper tail + 15 min platform
+  idle timeout. Without the reaper, a single "students park the tab all
+  morning" event can burn 3–4 hours on its own.
+- Exceeding 25 hours on the Free plan **suspends all your apps until the
+  next monthly cycle** — plan the calendar, don't discover this on
+  announcement day.
+- Latency figures were measured on a 2023 dev machine; hosted CPUs are
+  unspecified and typically slower, so treat RTTs as optimistic bounds. The
+  memory-per-session figure (~0.1 MB) transfers directly.
+- These are estimates from a single-worker measurement model, not a
+  guarantee of platform behaviour; re-run `scripts/loadtest.py` against a
+  staging deployment if you need confidence for a large event.
+
 ## Deploying
 
 The app deploys to any Shiny host. For the hosted option use **your own
 [shinyapps.io](https://www.shinyapps.io/) account** — this template is
 community code with no server of its own, so every organiser deploys their
-own copy:
+own copy. (Posit has announced that shinyapps.io will eventually consolidate
+into [Connect Cloud](https://connect.posit.cloud/); at the time of writing
+both work and nothing changes for existing apps.) To go hosted:
 
 1. **Sign up** at <https://www.shinyapps.io> (a free tier is enough to try
    it; check the [pricing](https://www.shinyapps.io/#pricing) for real
