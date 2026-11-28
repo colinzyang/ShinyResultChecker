@@ -1,5 +1,7 @@
 # Interview Result Checker
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 A tiny [Shiny for Python](https://shiny.posit.co/py/) template for announcing
 recruitment or interview results. Students enter their Student ID and receive
 a modal telling them whether they passed; until the configured release time
@@ -119,3 +121,10 @@ records and is git-ignored.
 - The CSV is read once at import time; data edits need a restart or redeploy.
 - Google Fonts and Font Awesome load from CDNs — the page still works
   offline, just less polished.
+
+## License
+
+Released under the [MIT License](LICENSE) — you are free to use, modify, and
+redistribute this template, including for your own events, as long as the
+license notice is preserved.
+
