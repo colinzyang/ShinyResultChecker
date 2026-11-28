@@ -1,5 +1,7 @@
 # Interview Result Checker
 
+English | [简体中文](README.zh-CN.md)
+
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
 [![Shiny](https://img.shields.io/badge/Shiny-for%20Python-0052CC)](https://shiny.posit.co/py/)
 [![pandas](https://img.shields.io/badge/pandas-150458?logo=pandas&logoColor=white)](https://pandas.pydata.org/)
@@ -104,7 +106,8 @@ blank, or non-numeric values — means *not selected*.
 │   └── loadtest.py            # concurrent-session load test (dev only)
 ├── requirements.txt           # runtime deps (shiny, pandas)
 ├── requirements-dev.txt       # dev-only deps (websockets, for loadtest)
-└── README.md
+├── README.md                  # English documentation
+└── README.zh-CN.md            # Chinese documentation
 ```
 
 ## Customising

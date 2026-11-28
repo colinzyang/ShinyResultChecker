@@ -159,6 +159,8 @@ is read-only per process).
 
 - Code comments and docstrings are **English**; user-facing copy is English
   and centralised in `result_checker/config.py`.
+- README.md (English) and README.zh-CN.md (Chinese) are parallel
+  translations — update both together when documenting user-facing changes.
 - Button/event handlers are side-effect handlers:
   `@reactive.effect` stacked on `@reactive.event(input.<id>, ignore_none=True)`.
 - Modals are built by pure `build_*_modal()` functions in `server.py` and
