@@ -104,8 +104,9 @@ blank, or non-numeric values — means *not selected*.
 │   └── example-qr.png         # placeholder QR shown in the pass modal
 ├── scripts/
 │   └── loadtest.py            # concurrent-session load test (dev only)
+├── tests/                     # pytest unit suite (lookup, loader, modals)
 ├── requirements.txt           # runtime deps (shiny, pandas)
-├── requirements-dev.txt       # dev-only deps (websockets, for loadtest)
+├── requirements-dev.txt       # dev-only deps (pytest, websockets)
 ├── README.md                  # English documentation
 └── README.zh-CN.md            # Chinese documentation
 ```
@@ -260,6 +261,12 @@ Posit Connect or any server with `uvicorn app:app --workers N` (see
 
 ## Known limitations
 
+- **Results are enumerable by scripted lookups.** Student IDs are
+  low-entropy (short numeric strings) and the lookup endpoint answers any
+  ID after release, so a determined visitor could brute-force the full pass
+  list. This is inherent to public ID-based lookup; rate limiting or
+  per-student random lookup codes would mitigate it but were deliberately
+  left out to keep the template minimal.
 - The CSV is read once at import time; data edits need a restart or redeploy.
 - The release gate trusts the server clock. If the server clock is wrong,
   the gate opens at the wrong instant (NTP-synced hosts are fine).
@@ -269,6 +276,18 @@ Posit Connect or any server with `uvicorn app:app --workers N` (see
 - The lookup result is delivered over the websocket as rendered modal HTML —
   a devtools-savvy student can only read their *own* result, since the CSV
   itself never leaves the server.
+
+## Development
+
+```bash
+pip install -r requirements-dev.txt
+pytest            # 23 unit tests: lookup contract, loader fail-fast, modals
+```
+
+[CI](https://github.com/colinzyang/ShinyResultChecker/actions) runs the
+suite on every push and pull request. For concurrency behaviour, use
+[scripts/loadtest.py](scripts/loadtest.py) against a local run (see
+[Performance & scaling](#performance--scaling)).
 
 ## License
 

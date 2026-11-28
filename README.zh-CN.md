@@ -79,8 +79,9 @@ data/result.csv ──▶ result_checker/data.py ──▶ results_data（启动
 │   └── example-qr.png         # 通过弹窗中展示的占位二维码
 ├── scripts/
 │   └── loadtest.py            # 并发会话压测（仅开发用）
+├── tests/                     # pytest 单元测试（查询、加载器、弹窗）
 ├── requirements.txt           # 运行时依赖（shiny、pandas）
-├── requirements-dev.txt       # 开发依赖（websockets，用于压测）
+├── requirements-dev.txt       # 开发依赖（pytest、websockets）
 ├── README.md                  # 英文文档
 └── README.zh-CN.md            # 中文文档
 ```
@@ -179,10 +180,22 @@ CLI 创建的 `rsconnect-python/` 文件夹保存本地部署记录（账号名�
 
 ## 已知限制
 
+- **结果可被脚本化枚举。** 学号是低熵值（短数字串），且发布后查询端点会应答任意学号，因此有决心的访客可以暴力枚举出完整通过名单。这是公开 ID 查询模式的固有属性；限流或每人随机查询码可以缓解，但为了保持模板极简而有意未做。
 - CSV 在导入时一次性读取；修改数据需要重启或重新部署。
 - 发布门禁信任服务器时钟。若服务器时钟有误，门禁会在错误时刻开启（使用 NTP 同步的主机无此问题）。
 - 闲置会话会在 `SESSION_IDLE_TIMEOUT_SECONDS` 后被关闭；稍后回来再次点击的访客会看到 Shiny 的重连提示，需要刷新页面。
 - 查询结果经 websocket 以渲染后的弹窗 HTML 下发 — 熟悉 devtools 的学生也只能读到*自己*的结果，因为 CSV 本身从不离开服务器。
+
+## 开发
+
+```bash
+pip install -r requirements-dev.txt
+pytest            # 23 个单元测试：查询契约、加载器快速失败、弹窗构建
+```
+
+[CI](https://github.com/colinzyang/ShinyResultChecker/actions) 会在每次推送和
+Pull Request 时自动运行测试。并发行为请用 [scripts/loadtest.py](scripts/loadtest.py)
+对本地实例压测（见[性能与扩容](#性能与扩容)）。
 
 ## 许可证
 

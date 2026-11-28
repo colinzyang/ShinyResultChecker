@@ -31,14 +31,19 @@ shiny run app.py --host 0.0.0.0  # expose on the LAN, e.g. to test on a phone
   `result_checker/config.py`), so the app runs from any working directory.
 - The CSV is read **once at import time** (`result_checker/data.py`) into the
   module-level `results_data` frame; data or code edits need a server restart.
-- No test suite, linter, or build step. Validate by running the app and
-  exercising the lookup in the browser; modules print `DEBUG:` / `ERROR:` /
-  `CRITICAL` lines to the server console. Example IDs in `data/result.csv`
-  cover the branches: `DEMO001` (pass), `demo004` (case-insensitive match),
-  `000105` (leading zeros), `DEMO006`/`DEMO011`/`DEMO012` (not selected,
-  including blank and non-numeric `Result`), a made-up ID (not found).
-  README.md documents the same table for users. For concurrency behaviour,
-  use `scripts/loadtest.py` (requires `pip install -r requirements-dev.txt`).
+- No linter or build step; the unit suite is **pytest** (23 tests in
+  `tests/`: lookup contract, loader fail-fast paths, config invariants,
+  modal builders). Run with `.venv/bin/python -m pytest` after
+  `pip install -r requirements-dev.txt`; CI runs it on every push
+  (`.github/workflows/ci.yml`). Still validate UI changes by running the
+  app and exercising the lookup in the browser; modules print `DEBUG:` /
+  `ERROR:` / `CRITICAL` lines to the server console. Example IDs in
+  `data/result.csv` cover the branches: `DEMO001` (pass), `demo004`
+  (case-insensitive match), `000105` (leading zeros), `DEMO006`/`DEMO011`/
+  `DEMO012` (not selected, including blank and non-numeric `Result`), a
+  made-up ID (not found). README.md documents the same table for users.
+  For concurrency behaviour, use `scripts/loadtest.py` (requires
+  `pip install -r requirements-dev.txt`).
 - A missing/malformed `data/result.csv` now **raises at import time** — the
   app refuses to start rather than serving "ID Not Found" to everyone.
 - Deploy with the rsconnect-python CLI (`rsconnect deploy shiny .`, see its
@@ -63,7 +68,8 @@ static/
   example-qr.png          # placeholder QR shown in the pass modal
 scripts/
   loadtest.py             # concurrent-session load test (dev only)
-requirements-dev.txt      # websockets, for the load test
+tests/                    # pytest unit suite (lookup, loader, modals)
+requirements-dev.txt      # pytest, websockets (dev only)
 ```
 
 It is **Shiny Core** (explicit UI + server function), not Shiny Express.

@@ -57,7 +57,7 @@ def load_results() -> pd.DataFrame:
         )
 
     # Index by ID so the server can do O(1) membership and value lookups.
-    df.set_index("StudentID", inplace=True)
+    df = df.set_index("StudentID")
 
     print(f"DEBUG: Loaded {len(df)} records from {CSV_FILE_PATH}")
     return df
