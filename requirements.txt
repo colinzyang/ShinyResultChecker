@@ -1,0 +1,3 @@
+# Runtime dependencies for the Interview Result Checker (intentionally unpinned).
+shiny
+pandas

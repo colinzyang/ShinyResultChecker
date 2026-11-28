@@ -1,0 +1,13 @@
+# Python byte-code / build artifacts
+__pycache__/
+*.py[cod]
+
+# Local virtual environments
+.venv/
+venv/
+
+# Local rsconnect deployment records (regenerated whenever you deploy)
+rsconnect-python/
+
+# OS / editor noise
+.DS_Store

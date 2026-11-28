@@ -1,0 +1,236 @@
+/*
+ * Interview Result Checker -- page styles.
+ *
+ * The theme is defined once by the CSS custom properties on :root; change
+ * them there to re-colour the whole app. Sections:
+ *   1. Theme tokens
+ *   2. Page shell (full-height gradient background)
+ *   3. Card container (the centered white panel)
+ *   4. Countdown block
+ *   5. Lookup form (input + button)
+ *   6. Modal chrome (Bootstrap modal restyling)
+ *   7. Modal content classes (used by the builders in server.py)
+ */
+
+/* 1. Theme tokens ---------------------------------------------------------- */
+
+:root {
+  --color-gradient-start: #010544;
+  --color-gradient-end: #ce57c1;
+  --color-bg-card-white: #ffffff;
+  --color-text-dark-blue: #010544;
+  --font-title: 'Source Serif Pro', serif;
+}
+
+/* 2. Page shell ------------------------------------------------------------ */
+
+body {
+  font-family: var(--font-title), serif;
+  color: var(--color-text-dark-blue);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  margin: 0;
+  background-image: linear-gradient(180deg, var(--color-gradient-start) 0%, var(--color-gradient-end) 100%);
+  background-attachment: fixed;
+}
+
+/* 3. Card container -------------------------------------------------------- */
+
+.container {
+  background-color: var(--color-bg-card-white);
+  border: 3px solid var(--color-gradient-end);
+  padding: 3rem;
+  text-align: center;
+  width: 90%;
+  max-width: 600px;
+  box-shadow: 0 8px 30px rgba(206, 87, 193, 0.25);
+  /* Cut the bottom-right corner for the "tech badge" look. */
+  clip-path: polygon(0% 0%, 100% 0%, 100% calc(100% - 1.5rem), calc(100% - 1.5rem) 100%, 0% 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+h1 {
+  font-family: var(--font-title);
+  font-size: 2.5rem;
+  margin-bottom: 1.5rem;
+}
+
+/* 4. Countdown block ------------------------------------------------------- */
+
+#countdown-wrapper h2 {
+  margin-bottom: 1.5rem;
+}
+
+#countdown-timer {
+  font-weight: bold;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin-bottom: 2.5rem;
+}
+
+.countdown-item {
+  padding: 0.5rem 0.8rem;
+  background-color: var(--color-gradient-start);
+  color: white;
+  font-size: 1.2rem;
+  clip-path: polygon(0% 0%, 100% 0%, 100% calc(100% - 0.5rem), calc(100% - 0.5rem) 100%, 0% 100%);
+}
+
+.countdown-item span {
+  font-size: 2.5rem;
+  line-height: 1;
+}
+
+/* 5. Lookup form ----------------------------------------------------------- */
+
+.query-section {
+  width: 80%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.query-section p {
+  font-size: 1.2rem;
+}
+
+#idInput {
+  width: 100%;
+  padding: 0.8rem;
+  font-size: 1.2rem;
+  border: 2px solid var(--color-gradient-start);
+  margin-bottom: 1rem;
+  box-sizing: border-box;
+}
+
+#checkButton {
+  width: 100%;
+  padding: 0.8rem;
+  font-size: 1.2rem;
+  font-weight: bold;
+  color: var(--color-gradient-end);
+  border: 2px solid var(--color-gradient-end);
+  background: white;
+  cursor: pointer;
+  transition: 0.3s;
+  clip-path: polygon(0% 0%, 100% 0%, 100% calc(100% - 1rem), calc(100% - 1rem) 100%, 0% 100%);
+}
+
+#checkButton:hover {
+  background-color: var(--color-gradient-end);
+  color: white;
+}
+
+#checkButton:disabled {
+  background-color: #f9f9f9;
+  color: #ccc;
+  border-color: #ddd;
+  cursor: not-allowed;
+}
+
+/* 6. Modal chrome ---------------------------------------------------------- */
+
+.modal-content {
+  border-radius: 15px;
+  border: 2px solid var(--color-gradient-end);
+}
+
+.modal-header {
+  border-bottom: none;
+}
+
+.modal-footer {
+  border-top: none;
+}
+
+/* 7. Modal content classes ------------------------------------------------- */
+
+/* Generic centered stack, used by the empty-input and not-found modals. */
+.modal-centered {
+  text-align: center;
+}
+
+/* "Congratulations!" heading in the pass modal. */
+.modal-result-title {
+  font-weight: bold;
+  font-size: 2.5rem;
+  color: var(--color-text-dark-blue);
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+/* "Interview Result" heading in the not-selected modal. */
+.modal-result-heading {
+  text-align: center;
+  color: #555;
+  margin-bottom: 20px;
+}
+
+/* Justified body paragraph shared by both result modals. */
+.modal-body-text {
+  font-size: 1.1rem;
+  line-height: 1.6;
+  text-align: justify;
+}
+
+/* Wrapper and style for the group-chat invite link. */
+.modal-link-block {
+  text-align: center;
+  margin: 15px 0;
+}
+
+.modal-link {
+  font-size: 1.2rem;
+  font-weight: bold;
+  color: var(--color-gradient-end);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Example QR code image in the pass modal. */
+.modal-qr {
+  display: block;
+  width: 180px;
+  height: auto;
+  margin: 0 auto;
+}
+
+/* Closing tagline, tinted per outcome. */
+.modal-tagline {
+  text-align: center;
+  font-size: 1.2rem;
+}
+
+.modal-tagline--accent {
+  color: var(--color-gradient-end);
+}
+
+.modal-tagline--dark {
+  color: var(--color-text-dark-blue);
+}
+
+/* Right-aligned date stamp at the bottom of the result modals. */
+.modal-date {
+  text-align: right;
+  color: gray;
+  margin-top: 20px;
+}
+
+/* Font Awesome warning icon in the not-found modal. */
+.modal-alert-icon {
+  font-size: 3rem;
+  color: orange;
+  margin-bottom: 1rem;
+}
+
+/* Red text for the system-error modal. */
+.modal-error {
+  color: red;
+  text-align: center;
+}

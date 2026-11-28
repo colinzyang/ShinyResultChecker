@@ -1,0 +1,121 @@
+# Interview Result Checker
+
+A tiny [Shiny for Python](https://shiny.posit.co/py/) template for announcing
+recruitment or interview results. Students enter their Student ID and receive
+a modal telling them whether they passed; until the configured release time
+the page shows a live countdown and keeps the lookup button disabled.
+
+> **This repository is a community template.** The bundled CSV, QR code, and
+> links are placeholders (`DEMO…` IDs, `example.com`). Swap in your own data
+> before going live — see [Customising](#customising).
+
+## Features
+
+- **Countdown gate** — the Check button stays disabled until the configured
+  release instant, then unlocks automatically.
+- **Forgiving ID matching** — IDs are trimmed and matched case-insensitively,
+  and leading zeros are preserved (IDs are read as text, never numbers).
+- **Four outcomes** — pass, not selected, ID not found, and an error modal.
+- **Single CSV data source** — publish a new round by replacing one file.
+- **Central configuration** — every piece of user-facing copy lives in
+  [`result_checker/config.py`](result_checker/config.py).
+
+## Quick start
+
+Python 3.9+:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+shiny run app.py                 # → http://127.0.0.1:8000
+```
+
+Then try the example IDs in [`data/result.csv`](data/result.csv):
+
+| Enter      | You get        | Why                                                        |
+| ---------- | -------------- | ---------------------------------------------------------- |
+| `DEMO001`  | ✅ Passed       | `Result` is `1`                                            |
+| `demo004`  | ✅ Passed       | the row is stored lower-case — matching is case-insensitive |
+| `000105`   | ✅ Passed       | leading zeros survive because IDs are read as text         |
+| `DEMO006`  | ❌ Not selected | `Result` is `0`                                            |
+| `DEMO011`  | ❌ Not selected | blank `Result` is treated as `0`                           |
+| `DEMO012`  | ❌ Not selected | non-numeric `Result` (`pending`) is treated as `0`         |
+| `424242`   | ⚠️ ID Not Found | any ID not present in the CSV                              |
+
+## How it works
+
+```text
+data/result.csv ──▶ result_checker/data.py ──▶ results_data (loaded once at startup)
+                                                      │
+browser ──▶ result_checker/ui.py (layout) ──▶ result_checker/server.py
+            static/css/styles.css                 │  normalises the ID, looks it up,
+            static/js/countdown.js                 └─ answers with a modal
+```
+
+1. **Startup** — `result_checker/data.py` reads the CSV once into a DataFrame
+   indexed by normalised Student ID. Editing the CSV requires a restart.
+2. **Release gate** — `RELEASE_AT` from `config.py` is injected into the page
+   as `window.RELEASE_AT`; `static/js/countdown.js` counts down to it, then
+   hides the countdown and enables the Check button.
+3. **Lookup** — the server normalises the entered ID (`.strip().upper()`),
+   checks the DataFrame, and shows the matching modal built by the
+   `build_*_modal()` functions in `server.py`.
+
+**Result semantics:** only a numeric `1` means *passed*. Anything else — `0`,
+blank, or non-numeric values — means *not selected*.
+
+## Project structure
+
+```text
+.
+├── app.py                     # entry point: App(app_ui, server, static_assets)
+├── result_checker/            # the application package
+│   ├── config.py              # release instant, CSV path, all user-facing copy
+│   ├── data.py                # load_results() → results_data
+│   ├── ui.py                  # app_ui: head links, countdown, lookup form
+│   └── server.py              # server(): ID lookup + modal builders
+├── data/
+│   └── result.csv             # placeholder records (StudentID,Result)
+├── static/                    # served at /static
+│   ├── css/styles.css         # all styling, themed via :root variables
+│   ├── js/countdown.js        # client-side countdown + button unlock
+│   └── example-qr.png         # placeholder QR shown in the pass modal
+├── requirements.txt
+└── README.md
+```
+
+## Customising
+
+| To change…                 | Edit…                                                                  |
+| -------------------------- | ---------------------------------------------------------------------- |
+| The results themselves     | `data/result.csv` — keep the `StudentID,Result` header                  |
+| The release time           | `RELEASE_AT` in `result_checker/config.py` (visitor-local time)         |
+| Modal wording, date, link  | the constants in `result_checker/config.py`                             |
+| The QR code                | replace `static/example-qr.png` (or update the `src` in `server.py`)    |
+| Colours & fonts            | the `:root` custom properties in `static/css/styles.css`                |
+
+To publish a new round of results: replace `data/result.csv`, set `RELEASE_AT`
+to the new announcement time, and redeploy.
+
+## Deploying
+
+The app deploys to any Shiny host, e.g. [Posit shinyapps.io](https://www.shinyapps.io/)
+or Posit Connect:
+
+```bash
+rsconnect deploy shiny .    # deploy the whole directory, from the repo root
+```
+
+The `rsconnect-python/` folder created by the CLI holds local deployment
+records and is git-ignored.
+
+## Known limitations
+
+- The release-time gate is **client-side only**: it hides the countdown and
+  disables the button in the browser, but the server does not re-check the
+  time. A determined user could enable the button early via devtools. For a
+  hard gate, add a server-side time check in `handle_check_click`.
+- The CSV is read once at import time; data edits need a restart or redeploy.
+- Google Fonts and Font Awesome load from CDNs — the page still works
+  offline, just less polished.
