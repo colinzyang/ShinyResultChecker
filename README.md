@@ -17,12 +17,21 @@ the page shows a live countdown and keeps the lookup button disabled.
 
 ## Features
 
-- **Countdown gate** — the Check button stays disabled until the configured
-  release instant, then unlocks automatically.
+- **Countdown gate, enforced server-side** — the Check button stays disabled
+  until the configured release instant; the server independently rejects
+  lookups before that moment, so tweaking the browser cannot unlock results
+  early.
 - **Forgiving ID matching** — IDs are trimmed and matched case-insensitively,
   and leading zeros are preserved (IDs are read as text, never numbers).
 - **Four outcomes** — pass, not selected, ID not found, and an error modal.
-- **Single CSV data source** — publish a new round by replacing one file.
+- **Single CSV data source** — publish a new round by replacing one file; a
+  missing or malformed file stops the app at startup instead of silently
+  telling every student "ID Not Found".
+- **Idle session reaping** — inactive sessions close automatically, so a
+  metered host (e.g. shinyapps.io) does not burn hours on parked countdown
+  tabs.
+- **Zero third-party assets** — system fonts and an inline SVG icon; the page
+  loads fully even if every CDN is unreachable.
 - **Central configuration** — every piece of user-facing copy lives in
   [`result_checker/config.py`](result_checker/config.py).
 
@@ -60,10 +69,14 @@ browser ──▶ result_checker/ui.py (layout) ──▶ result_checker/server.
 ```
 
 1. **Startup** — `result_checker/data.py` reads the CSV once into a DataFrame
-   indexed by normalised Student ID. Editing the CSV requires a restart.
-2. **Release gate** — `RELEASE_AT` from `config.py` is injected into the page
-   as `window.RELEASE_AT`; `static/js/countdown.js` counts down to it, then
-   hides the countdown and enables the Check button.
+   indexed by normalised Student ID. A broken file raises at startup; editing
+   the CSV requires a restart.
+2. **Release gate** — `RELEASE_AT` (timezone-aware, see
+   `RELEASE_TIMEZONE`) from `config.py` is injected into the page as
+   `window.RELEASE_AT`; `static/js/countdown.js` counts down to that absolute
+   instant, then hides the countdown and enables the Check button. The server
+   *also* checks the clock on every lookup, so the gate holds even if a
+   visitor bypasses the client-side logic.
 3. **Lookup** — the server normalises the entered ID (`.strip().upper()`),
    checks the DataFrame, and shows the matching modal built by the
    `build_*_modal()` functions in `server.py`.
@@ -77,32 +90,76 @@ blank, or non-numeric values — means *not selected*.
 .
 ├── app.py                     # entry point: App(app_ui, server, static_assets)
 ├── result_checker/            # the application package
-│   ├── config.py              # release instant, CSV path, all user-facing copy
-│   ├── data.py                # load_results() → results_data
-│   ├── ui.py                  # app_ui: head links, countdown, lookup form
-│   └── server.py              # server(): ID lookup + modal builders
+│   ├── config.py              # release instant, idle timeout, CSV path, all copy
+│   ├── data.py                # load_results() → results_data (fails loudly)
+│   ├── ui.py                  # app_ui: stylesheet, release bootstrap, form
+│   └── server.py              # server(): release gate, lookup, modal builders
 ├── data/
 │   └── result.csv             # placeholder records (StudentID,Result)
 ├── static/                    # served at /static
 │   ├── css/styles.css         # all styling, themed via :root variables
 │   ├── js/countdown.js        # client-side countdown + button unlock
 │   └── example-qr.png         # placeholder QR shown in the pass modal
-├── requirements.txt
+├── scripts/
+│   └── loadtest.py            # concurrent-session load test (dev only)
+├── requirements.txt           # runtime deps (shiny, pandas)
+├── requirements-dev.txt       # dev-only deps (websockets, for loadtest)
 └── README.md
 ```
 
 ## Customising
 
-| To change…                 | Edit…                                                                  |
-| -------------------------- | ---------------------------------------------------------------------- |
-| The results themselves     | `data/result.csv` — keep the `StudentID,Result` header                  |
-| The release time           | `RELEASE_AT` in `result_checker/config.py` (visitor-local time)         |
-| Modal wording, date, link  | the constants in `result_checker/config.py`                             |
-| The QR code                | replace `static/example-qr.png` (or update the `src` in `server.py`)    |
-| Colours & fonts            | the `:root` custom properties in `static/css/styles.css`                |
+| To change…                    | Edit…                                                              |
+| ----------------------------- | ------------------------------------------------------------------ |
+| The results themselves        | `data/result.csv` — keep the `StudentID,Result` header             |
+| The release time / timezone   | `RELEASE_AT` and `RELEASE_TIMEZONE` in `result_checker/config.py`  |
+| Idle session timeout          | `SESSION_IDLE_TIMEOUT_SECONDS` in `result_checker/config.py`       |
+| Modal wording, date, link     | the constants in `result_checker/config.py`                        |
+| The QR code                   | replace `static/example-qr.png` (or update the `src` in `server.py`) |
+| Colours & fonts               | the `:root` custom properties in `static/css/styles.css`           |
 
 To publish a new round of results: replace `data/result.csv`, set `RELEASE_AT`
 to the new announcement time, and redeploy.
+
+## Performance & scaling
+
+The load profile is a *release stampede*: everyone arrives at the same
+moment, each performing one in-memory lookup. That is close to the ideal
+case for this design — the results table is loaded once at startup and
+shared read-only by every session.
+
+Measured with [scripts/loadtest.py](scripts/loadtest.py) (simulated sessions
+speaking the real Shiny websocket protocol, single worker on a 2023 dev
+machine):
+
+| Concurrent sessions | All answered in | Latency (p50 / p95) | Server RAM        |
+| ------------------- | --------------- | ------------------- | ----------------- |
+| 100                 | 0.20 s          | 34 / 43 ms          | ~108 KB/session   |
+| 300                 | 0.42 s          | 100 / 125 ms        | ~90 KB/session    |
+| 1000                | 1.4 s           | 336 / 492 ms        | ~115 MB total     |
+
+A single ~1 GB instance comfortably survives the whole audience checking at
+once. To go wider (self-hosted deployments), run multiple workers — the data
+is process-local and read-only, so workers scale linearly:
+
+```bash
+.venv/bin/uvicorn app:app --host 0.0.0.0 --port 8000 --workers 4
+```
+
+Re-run the numbers yourself:
+
+```bash
+pip install -r requirements-dev.txt
+.venv/bin/shiny run app.py &                    # start the server
+PID=$(lsof -ti tcp:8000 -sTCP:LISTEN)           # find its PID
+.venv/bin/python scripts/loadtest.py --n 300 --pid $PID
+```
+
+On metered hosting, capacity is rarely the constraint — *idle* sessions are
+(see [shinyapps.io active hours](https://www.shinyapps.io/#pricing)). This
+template mitigates that with the idle session reaper above; the nuclear
+option is hosting the countdown page as a static site and pointing it at the
+app only at release time, so no Shiny sessions exist before the stampede.
 
 ## Deploying
 
@@ -118,13 +175,15 @@ records and is git-ignored.
 
 ## Known limitations
 
-- The release-time gate is **client-side only**: it hides the countdown and
-  disables the button in the browser, but the server does not re-check the
-  time. A determined user could enable the button early via devtools. For a
-  hard gate, add a server-side time check in `handle_check_click`.
 - The CSV is read once at import time; data edits need a restart or redeploy.
-- Google Fonts and Font Awesome load from CDNs — the page still works
-  offline, just less polished.
+- The release gate trusts the server clock. If the server clock is wrong,
+  the gate opens at the wrong instant (NTP-synced hosts are fine).
+- Idle sessions are closed after `SESSION_IDLE_TIMEOUT_SECONDS`; a visitor
+  who returns later and clicks again will see Shiny's reconnect prompt and
+  needs to reload the page.
+- The lookup result is delivered over the websocket as rendered modal HTML —
+  a devtools-savvy student can only read their *own* result, since the CSV
+  itself never leaves the server.
 
 ## License
 

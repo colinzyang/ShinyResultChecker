@@ -16,26 +16,14 @@ from .config import APP_TITLE, RELEASE_AT
 
 app_ui = ui.page_fluid(
     ui.tags.head(
-        # Web fonts for the heading and body typography. The page degrades
-        # gracefully to local serif fallbacks when these CDNs are unreachable.
-        ui.tags.link(
-            rel="stylesheet",
-            href=(
-                "https://fonts.googleapis.com/css2"
-                "?family=Source+Sans+Pro:wght@600&family=Source+Serif+Pro:wght@700"
-                "&display=swap"
-            ),
-        ),
-        # Font Awesome, used for the warning icon in the "ID Not Found" modal.
-        ui.tags.link(
-            rel="stylesheet",
-            href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css",
-        ),
         # App stylesheet, served from static/ (see app.py's static_assets).
+        # Fonts are the system serif stack (set in styles.css) and the modal
+        # icon is an inline SVG, so the page loads zero third-party assets
+        # and never blocks on an unreachable CDN.
         ui.tags.link(rel="stylesheet", href="/static/css/styles.css"),
-        # Expose the release instant to the browser as an ISO 8601 string in
-        # local wall-clock time; countdown.js reads it on load. ui.HTML keeps
-        # the generated <script> content from being HTML-escaped.
+        # Expose the release instant to the browser as a timezone-aware ISO
+        # 8601 string; countdown.js reads it on load. ui.HTML keeps the
+        # generated <script> content from being HTML-escaped.
         ui.tags.script(ui.HTML(f"window.RELEASE_AT = '{RELEASE_AT.isoformat()}';")),
         # Countdown and release gate that unlocks the Check button.
         ui.tags.script(src="/static/js/countdown.js"),

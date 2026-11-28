@@ -8,24 +8,47 @@ re-using the template for your own event never requires touching logic.
 
 from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 # ---------------------------------------------------------------------------
 # Release time
 # ---------------------------------------------------------------------------
 
-# The instant the results go live. The browser-side countdown
-# (static/js/countdown.js) ticks down to this moment, then hides itself and
-# unlocks the Check button. The value is interpreted in each visitor's
-# *local* time, so "12:00" means noon wherever the student is.
+# Timezone the RELEASE_AT wall-clock below is expressed in. Change it to your
+# event's timezone (any IANA name, e.g. "Europe/London" or "UTC").
+RELEASE_TIMEZONE = ZoneInfo("Asia/Shanghai")
+
+# The instant the results go live.
+#
+# * The browser countdown (static/js/countdown.js) ticks down to this
+#   absolute instant and then unlocks the Check button. Every visitor's
+#   countdown ends at the same moment, displayed in their local time.
+# * The SERVER also enforces this instant (see the release gate in
+#   server.py): lookups before it are rejected no matter what the browser
+#   does.
 #
 # EXAMPLE VALUE: this bundled date is intentionally in the past so anyone
 # running the demo starts with an unlocked checker. Set a future datetime to
 # preview the countdown, and set your real release time before deploying.
-RELEASE_AT = datetime(2025, 12, 1, 12, 0, 0)
+RELEASE_AT = datetime(2025, 12, 1, 12, 0, 0, tzinfo=RELEASE_TIMEZONE)
 
 # Short date printed at the bottom of the result modals. Derived from
 # RELEASE_AT so the two can never drift apart.
 ANNOUNCEMENT_DATE = RELEASE_AT.strftime("%Y/%m/%d")
+
+# ---------------------------------------------------------------------------
+# Hosting cost control
+# ---------------------------------------------------------------------------
+
+# Seconds of inactivity before the server closes a visitor's session.
+#
+# Every open browser tab holds a live websocket session, and on metered hosts
+# such as shinyapps.io those idle sessions keep burning "active hours" -- a
+# student who opens the page in the morning and waits for a noon release
+# costs hours, not seconds. After this timeout the session (not the browser
+# tab) is closed; the visitor simply reloads if they want to check again.
+# Set to 0 to disable the reaper entirely.
+SESSION_IDLE_TIMEOUT_SECONDS = 600
 
 # ---------------------------------------------------------------------------
 # Data
@@ -76,6 +99,15 @@ NOT_SELECTED_BODY = (
     "during the interview. We were impressed by your enthusiasm and unique "
     "strengths, and we highly encourage you to apply again in the next "
     "recruitment cycle. We hope to see you again in the future."
+)
+
+# --- Shown for pre-release lookups (server-side gate) ------------------------
+
+NOT_RELEASED_TITLE = "Results Not Yet Available"
+NOT_RELEASED_BODY = (
+    f"The results will be released at {RELEASE_AT:%Y-%m-%d %H:%M} "
+    f"({RELEASE_TIMEZONE.key} time). The checker unlocks automatically at "
+    "that moment -- please check back then."
 )
 
 # --- Shown for unknown IDs, empty input, and lookup failures -----------------

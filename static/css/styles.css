@@ -19,13 +19,16 @@
   --color-gradient-end: #ce57c1;
   --color-bg-card-white: #ffffff;
   --color-text-dark-blue: #010544;
-  --font-title: 'Source Serif Pro', serif;
+  /* System serif stack only: no webfont CDN, so rendering never blocks on a
+     third-party host. Swap in a self-hosted @font-face here if you want a
+     custom typeface. */
+  --font-title: Georgia, 'Times New Roman', serif;
 }
 
 /* 2. Page shell ------------------------------------------------------------ */
 
 body {
-  font-family: var(--font-title), serif;
+  font-family: var(--font-title);
   color: var(--color-text-dark-blue);
   display: flex;
   justify-content: center;
@@ -222,9 +225,11 @@ h1 {
   margin-top: 20px;
 }
 
-/* Font Awesome warning icon in the not-found modal. */
+/* Inline warning-triangle SVG in the not-found modal (see server.py). The
+   triangle uses fill="currentColor", so this `color` tints the icon. */
 .modal-alert-icon {
-  font-size: 3rem;
+  width: 3rem;
+  height: 3rem;
   color: orange;
   margin-bottom: 1rem;
 }

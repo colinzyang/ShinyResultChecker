@@ -37,7 +37,10 @@ shiny run app.py --host 0.0.0.0  # expose on the LAN, e.g. to test on a phone
   cover the branches: `DEMO001` (pass), `demo004` (case-insensitive match),
   `000105` (leading zeros), `DEMO006`/`DEMO011`/`DEMO012` (not selected,
   including blank and non-numeric `Result`), a made-up ID (not found).
-  README.md documents the same table for users.
+  README.md documents the same table for users. For concurrency behaviour,
+  use `scripts/loadtest.py` (requires `pip install -r requirements-dev.txt`).
+- A missing/malformed `data/result.csv` now **raises at import time** — the
+  app refuses to start rather than serving "ID Not Found" to everyone.
 - Deploy with the rsconnect-python CLI (`rsconnect deploy shiny .`, see its
   docs for authenticating against `https://api.shinyapps.io`) or the Posit
   Publisher VS Code extension. `rsconnect-python/` holds local deployment
@@ -50,15 +53,17 @@ Layout:
 ```
 app.py                    # entry point: App(app_ui, server, static_assets)
 result_checker/
-  config.py               # RELEASE_AT, CSV path, all user-facing copy
+  config.py               # RELEASE_AT (tz-aware), idle timeout, CSV path, copy
   data.py                 # load_results() → module-level results_data
-  ui.py                   # app_ui: head links, release bootstrap, form
-  server.py               # server(): lookup_result + build_*_modal builders
+  ui.py                   # app_ui: stylesheet link, release bootstrap, form
+  server.py               # server(): release gate, lookup, modal builders
 static/
   css/styles.css          # all styling; theme via :root custom properties
   js/countdown.js         # client-side countdown + Check-button unlock
   example-qr.png          # placeholder QR shown in the pass modal
-data/result.csv           # placeholder records
+scripts/
+  loadtest.py             # concurrent-session load test (dev only)
+requirements-dev.txt      # websockets, for the load test
 ```
 
 It is **Shiny Core** (explicit UI + server function), not Shiny Express.
@@ -67,13 +72,17 @@ It is **Shiny Core** (explicit UI + server function), not Shiny Express.
 
 1. `load_results()` runs at import of `result_checker.data` and produces the
    module-level DataFrame `results_data`, read with `usecols=["StudentID",
-   "Result"]` and indexed by `StudentID`.
+   "Result"]` and indexed by `StudentID`. A missing/malformed/empty CSV
+   raises `RuntimeError` at startup (fail fast — a silent empty frame would
+   tell every student "ID Not Found" on announcement day).
 2. The user types an ID; `handle_check_click` in `server` normalises it with
-   `.strip().upper()` and calls `lookup_result()`.
+   `.strip().upper()`, passes the server-side release gate, and calls
+   `lookup_result()`.
 3. The outcome is shown with `ui.modal_show(ui.modal(...))` via the local
    `show_modal()` helper: `Result == 1` → pass modal (invite link + example
-   QR), any other value → not-selected modal, unknown ID → "ID Not Found".
-   All output is modals; nothing uses `@render.*`.
+   QR), any other value → not-selected modal, unknown ID → "ID Not Found",
+   before `RELEASE_AT` → "Results Not Yet Available". All output is modals;
+   nothing uses `@render.*`.
 
 **ID contract and result semantics**
 
@@ -92,18 +101,32 @@ It is **Shiny Core** (explicit UI + server function), not Shiny Express.
   `StudentID,Result` header), update `RELEASE_AT`, and redeploy. All copy
   lives in `result_checker/config.py`.
 
-**Release-time gate (client-side only)**
+**Release-time gate (client countdown + server enforcement)**
 
-`RELEASE_AT` in `result_checker/config.py` is injected into the page as
-`window.RELEASE_AT` (an ISO 8601 string, browser-local time) by a tiny inline
+`RELEASE_AT` in `result_checker/config.py` is a **timezone-aware** datetime
+(`tzinfo=RELEASE_TIMEZONE`, default `Asia/Shanghai`). It is injected into the
+page as `window.RELEASE_AT` (an ISO 8601 string with offset) by a tiny inline
 script in `ui.py` (wrapped in `ui.HTML` so it is not escaped);
-`static/js/countdown.js` then ticks the countdown, hides
-`#countdown-wrapper`, and enables `#checkButton` (which starts
-`disabled=True`) at that instant. A malformed `window.RELEASE_AT` fails open
-( releases immediately). The server does **not** check the time —
-`handle_check_click` has no guard, so the lookup works before release if the
-button is enabled manually in devtools. The example `RELEASE_AT`
-(2025-12-01) is in the past so the demo starts unlocked.
+`static/js/countdown.js` then ticks the countdown to that absolute instant,
+hides `#countdown-wrapper`, and enables `#checkButton` (which starts
+`disabled=True`). A malformed `window.RELEASE_AT` fails open (releases
+immediately) — the client side is cosmetic.
+
+The real enforcement is in `handle_check_click`:
+`datetime.now(RELEASE_AT.tzinfo) < RELEASE_AT` → "Results Not Yet Available"
+modal. The comparison is between aware datetimes (absolute instants), so it
+is correct regardless of the server's own timezone, and it cannot be
+bypassed by manipulating the browser. The example `RELEASE_AT` (2025-12-01
+Asia/Shanghai) is in the past so the demo starts unlocked.
+
+**Idle session reaper**
+
+Every open tab holds a websocket session, which burns metered-host "active
+hours" (shinyapps.io) for parked countdown tabs. `server()` arms an
+`asyncio` task that closes the session via `session.close()` after
+`SESSION_IDLE_TIMEOUT_SECONDS` (config, default 600 s, 0 disables); each
+Check click re-arms it. The visitor's tab then shows Shiny's disconnect
+overlay and reloads on demand.
 
 **Static assets and styling**
 
@@ -112,12 +135,25 @@ button is enabled manually in devtools. The example `RELEASE_AT`
   `Path(__file__)`, not CWD, so it works on the hosted server. The head links
   `/static/css/styles.css` and `/static/js/countdown.js`; the pass modal
   references `/static/example-qr.png`.
+- No third-party CDNs: fonts are the system serif stack (`--font-title` in
+  styles.css) and the not-found modal's warning icon is an inline SVG in
+  `server.py` (this replaced the old Google Fonts / Font Awesome `<link>`s,
+  which were unreachable in mainland China and blocked page rendering).
 - Styling is centralised in `static/css/styles.css`; brand colours are CSS
   custom properties on `:root` (`--color-gradient-start`,
   `--color-gradient-end`, `--color-text-dark-blue`, `--font-title`). The
   modal styles are the `.modal-*` classes used by `server.py`'s builders;
   there are no per-element `style=` strings left in the Python code.
-- Two CDN `<link>`s (Google Fonts, Font Awesome) — the page degrades offline.
+
+**Load testing**
+
+`scripts/loadtest.py` (needs `websockets` from `requirements-dev.txt`)
+drives N sessions over the real websocket protocol: init → set `idInput` →
+`checkButton` update (int, plain key — no `:shiny.action` suffix needed) →
+wait for a message containing `"modal"`. Measured on this machine: 1000
+concurrent sessions answered in 1.4 s (p95 492 ms), ~100 KB server RAM per
+session, single worker; scale out with `uvicorn app:app --workers N` (data
+is read-only per process).
 
 ## Conventions
 

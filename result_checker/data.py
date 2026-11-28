@@ -24,8 +24,10 @@ def load_results() -> pd.DataFrame:
       else -- including blanks and non-numeric junk, which are coerced to
       ``0`` -- means "not selected".
 
-    Returns an empty DataFrame on any read or parse failure so the app still
-    starts; every lookup then simply reports "ID Not Found".
+    Raises RuntimeError if the file is missing, unreadable, malformed, or
+    contains no records. Failing to start is deliberate: a results file that
+    silently loads as "no data" would tell every student "ID Not Found" on
+    announcement day, which is the worst possible failure mode for this app.
     """
     try:
         df = pd.read_csv(
@@ -33,25 +35,34 @@ def load_results() -> pd.DataFrame:
             usecols=["StudentID", "Result"],
             dtype={"StudentID": str},
         )
-
-        # Normalise IDs: trim whitespace and fold case, so "demo001" and
-        # "DEMO001" refer to the same student.
-        df["StudentID"] = df["StudentID"].str.strip().str.upper()
-
-        # Normalise results: only a numeric 1 means "passed"; anything else
-        # (blank, "pending", "yes", ...) collapses to 0 = "not selected".
-        df["Result"] = pd.to_numeric(df["Result"], errors="coerce").fillna(0).astype(int)
-
-        # Index by ID so the server can do O(1) membership and value lookups.
-        df.set_index("StudentID", inplace=True)
-
-        print(f"DEBUG: Loaded {len(df)} records from {CSV_FILE_PATH}")
-        return df
-
     except Exception as exc:
         print(f"CRITICAL ERROR LOADING DATA: {exc}")
-        return pd.DataFrame()
+        raise RuntimeError(
+            f"Cannot read results CSV at {CSV_FILE_PATH}: {exc}"
+        ) from exc
+
+    # Normalise IDs: trim whitespace and fold case, so "demo001" and
+    # "DEMO001" refer to the same student.
+    df["StudentID"] = df["StudentID"].str.strip().str.upper()
+
+    # Normalise results: only a numeric 1 means "passed"; anything else
+    # (blank, "pending", "yes", ...) collapses to 0 = "not selected".
+    df["Result"] = pd.to_numeric(df["Result"], errors="coerce").fillna(0).astype(int)
+
+    if df.empty:
+        print("CRITICAL ERROR LOADING DATA: no result records found.")
+        raise RuntimeError(
+            f"Results CSV at {CSV_FILE_PATH} contains no records; "
+            "add rows (keep the StudentID,Result header) and restart."
+        )
+
+    # Index by ID so the server can do O(1) membership and value lookups.
+    df.set_index("StudentID", inplace=True)
+
+    print(f"DEBUG: Loaded {len(df)} records from {CSV_FILE_PATH}")
+    return df
 
 
-# Loaded once at import time and shared read-only by every session.
+# Loaded once at import time and shared read-only by every session. A broken
+# results file stops the app at startup rather than mis-serving lookups.
 results_data = load_results()
